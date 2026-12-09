@@ -1,0 +1,1062 @@
+<!DOCTYPE html>
+<html lang="si">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>LankaComm POS & Cloud Shop System</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/jsbarcode@3.11.6/dist/JsBarcode.all.min.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Sinhala:wght@400;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --primary: #2563eb;
+      --primary-dark: #1d4ed8;
+      --accent: #0ea5e9;
+      --bg-main: #f1f5f9;
+    }
+    body {
+      font-family: 'Inter', 'Noto Sans Sinhala', sans-serif;
+      background-color: var(--bg-main);
+    }
+    .theme-bg { background-color: var(--primary); }
+    .theme-bg-hover:hover { background-color: var(--primary-dark); }
+    .theme-text { color: var(--primary); }
+    .theme-border { border-color: var(--primary); }
+
+    @media print {
+      body * { visibility: hidden; }
+      #receipt-print-area, #receipt-print-area * { visibility: visible; }
+      #receipt-print-area {
+        position: absolute;
+        left: 0;
+        top: 0;
+        width: 80mm;
+        padding: 4mm;
+        background: white;
+        color: black;
+        font-size: 12px;
+      }
+      .no-print { display: none !important; }
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- LOGIN SCREEN -->
+  <div id="login-screen" class="fixed inset-0 z-50 bg-slate-900/95 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-2xl max-w-md w-full p-8 text-center">
+      <div id="login-logo-box" class="w-20 h-20 mx-auto mb-4 rounded-2xl theme-bg text-white flex items-center justify-center text-3xl font-bold shadow-lg overflow-hidden">
+        <span>LC</span>
+      </div>
+      <h1 id="login-shop-name" class="text-2xl font-bold text-slate-800">Lanka Communication</h1>
+      <p class="text-sm text-slate-500 mt-1">Cloud Online POS & Shop Management</p>
+
+      <div class="mt-6 text-left">
+        <label class="block text-xs font-semibold uppercase text-slate-500 mb-1">පරිශීලක තෝරන්න (Select User)</label>
+        <select id="login-user-select" class="w-full border border-slate-300 rounded-xl px-4 py-3 text-slate-700 font-medium focus:outline-none focus:ring-2 focus:ring-blue-500"></select>
+      </div>
+
+      <div class="mt-4 text-left">
+        <label class="block text-xs font-semibold uppercase text-slate-500 mb-1">PIN අංකය ඇතුළත් කරන්න</label>
+        <input type="password" id="login-pin-input" maxlength="6" placeholder="••••" class="w-full border border-slate-300 rounded-xl px-4 py-3 text-center text-2xl tracking-widest font-bold focus:outline-none focus:ring-2 focus:ring-blue-500" />
+      </div>
+
+      <p id="login-error" class="text-red-500 text-sm mt-2 hidden">වැරදි PIN අංකයකි! නැවත උත්සාහ කරන්න.</p>
+
+      <button onclick="handleLogin()" class="w-full mt-6 theme-bg theme-bg-hover text-white font-bold py-3.5 rounded-xl shadow-md transition">
+        පද්ධතියට පිවිසෙන්න (Login)
+      </button>
+
+      <div class="mt-5 p-3 bg-slate-50 rounded-xl text-xs text-slate-500 text-left space-y-1 border">
+        <div class="font-semibold text-slate-700">පෙරනිමි ගිණුම් (Default Logins):</div>
+        <div>• <b>Owner / Hoster:</b> PIN <code>1111</code></div>
+        <div>• <b>Admin:</b> PIN <code>2222</code></div>
+        <div>• <b>Cashier:</b> PIN <code>3333</code></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- TOP NAVBAR -->
+  <header class="theme-bg text-white shadow-md sticky top-0 z-30">
+    <div class="max-w-7xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div id="nav-logo" class="w-11 h-11 rounded-xl bg-white/20 flex items-center justify-center font-bold text-lg overflow-hidden">
+          LC
+        </div>
+        <div>
+          <div class="flex items-center gap-2">
+            <h1 id="nav-shop-name" class="font-bold text-lg leading-tight">Lanka Communication</h1>
+            <span id="cloud-status-badge" class="text-[11px] bg-emerald-500/90 text-white px-2 py-0.5 rounded-full font-semibold flex items-center gap-1">
+              <span class="w-2 h-2 rounded-full bg-white animate-pulse"></span> Cloud Live
+            </span>
+          </div>
+          <p id="nav-shop-sub" class="text-xs text-white/80">Photocopy • Printouts • Reload • Stationary</p>
+        </div>
+      </div>
+
+      <nav class="flex flex-wrap items-center gap-1.5 text-sm">
+        <button onclick="switchTab('pos')" id="tab-pos" class="nav-btn px-3 py-2 rounded-lg font-semibold bg-white text-slate-900">POS බිල්පත්</button>
+        <button onclick="switchTab('reload')" id="tab-reload" class="nav-btn px-3 py-2 rounded-lg font-semibold hover:bg-white/15">Reload & Bills</button>
+        <button onclick="switchTab('items')" id="tab-items" class="nav-btn px-3 py-2 rounded-lg font-semibold hover:bg-white/15">භාණ්ඩ & Barcode</button>
+        <button onclick="switchTab('sales')" id="tab-sales" class="nav-btn px-3 py-2 rounded-lg font-semibold hover:bg-white/15">ගනුදෙනු (Live)</button>
+        <button onclick="switchTab('users')" id="tab-users" class="nav-btn px-3 py-2 rounded-lg font-semibold hover:bg-white/15">Admins & Cashiers</button>
+        <button onclick="switchTab('settings')" id="tab-settings" class="nav-btn px-3 py-2 rounded-lg font-semibold hover:bg-white/15">සැකසුම් & Theme</button>
+      </nav>
+
+      <div class="flex items-center gap-3">
+        <div class="text-right hidden sm:block">
+          <div id="current-user-name" class="text-sm font-bold">Owner</div>
+          <div id="current-user-role" class="text-[11px] uppercase bg-black/20 px-2 py-0.5 rounded inline-block">HOSTER</div>
+        </div>
+        <button onclick="logout()" class="bg-red-500 hover:bg-red-600 text-white text-xs font-bold px-3 py-2 rounded-lg">Logout</button>
+      </div>
+    </div>
+  </header>
+
+  <!-- MAIN CONTENT -->
+  <main class="flex-1 max-w-7xl w-full mx-auto p-4">
+
+    <!-- TAB 1: POS BILLING -->
+    <section id="view-pos" class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+      <div class="lg:col-span-7 space-y-4">
+        <div class="bg-white p-4 rounded-2xl shadow-sm border border-slate-200">
+          <div class="flex flex-col sm:flex-row gap-2">
+            <input type="text" id="pos-search" oninput="renderPosProducts()" onkeyup="handleBarcodeScan(event)" placeholder="භාණ්ඩයේ නම හෝ Barcode Scan කරන්න..." class="flex-1 border border-slate-300 rounded-xl px-4 py-2.5 focus:outline-none focus:ring-2 focus:ring-blue-500" />
+            <select id="pos-category-filter" onchange="renderPosProducts()" class="border border-slate-300 rounded-xl px-3 py-2.5 bg-slate-50 font-medium text-sm">
+              <option value="ALL">සියලුම වර්ග (All)</option>
+              <option value="Printing">Photocopy & Print</option>
+              <option value="Stationary">Stationary & Books</option>
+              <option value="Digital">Typing / Scan / Laminating</option>
+              <option value="SIM">SIM & Accessories</option>
+            </select>
+          </div>
+
+          <div class="mt-3 pt-3 border-t border-slate-100 flex flex-wrap items-center gap-2">
+            <span class="text-xs font-bold text-slate-500">ක්ෂණික සේවාවක් (Quick Custom):</span>
+            <input type="text" id="quick-item-name" placeholder="සේවාව (උදා: Colour Print)" class="border rounded-lg px-2.5 py-1.5 text-sm flex-1 min-w-[140px]" />
+            <input type="number" id="quick-item-price" placeholder="මිල (Rs.)" class="border rounded-lg px-2.5 py-1.5 text-sm w-28" />
+            <button onclick="addQuickCustomItem()" class="theme-bg text-white text-sm font-semibold px-3 py-1.5 rounded-lg">+ එක් කරන්න</button>
+          </div>
+        </div>
+
+        <div id="pos-products-grid" class="grid grid-cols-2 sm:grid-cols-3 gap-3"></div>
+      </div>
+
+      <div class="lg:col-span-5">
+        <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 sticky top-20">
+          <div class="flex items-center justify-between border-b pb-3">
+            <h2 class="font-bold text-lg text-slate-800">වත්මන් බිල්පත (Current Bill)</h2>
+            <button onclick="clearCart()" class="text-xs text-red-500 hover:underline font-semibold">හිස් කරන්න (Clear)</button>
+          </div>
+
+          <div id="cart-items-list" class="divide-y max-h-[340px] overflow-y-auto my-2">
+            <p class="text-center text-slate-400 py-10 text-sm">බිල්පතට භාණ්ඩ එකතු කරන්න</p>
+          </div>
+
+          <div class="border-t pt-3 space-y-2 text-sm">
+            <div class="flex justify-between text-slate-600">
+              <span>උප එකතුව (Subtotal):</span>
+              <span id="cart-subtotal" class="font-semibold">Rs. 0.00</span>
+            </div>
+            <div class="flex justify-between items-center text-slate-600">
+              <span>වට්ටම් (Discount Rs.):</span>
+              <input type="number" id="cart-discount" value="0" min="0" oninput="updateCartTotals()" class="w-24 border rounded-lg px-2 py-1 text-right font-semibold" />
+            </div>
+            <div class="flex justify-between text-lg font-bold text-slate-900 pt-2 border-t">
+              <span>මුළු එකතුව (Total):</span>
+              <span id="cart-total" class="theme-text">Rs. 0.00</span>
+            </div>
+
+            <div class="grid grid-cols-2 gap-2 pt-2">
+              <div>
+                <label class="text-xs text-slate-500 block">ලැබුණු මුදල (Cash Received)</label>
+                <input type="number" id="cart-cash" placeholder="0.00" oninput="updateCartTotals()" class="w-full border border-slate-300 rounded-xl px-3 py-2 font-bold text-base" />
+              </div>
+              <div>
+                <label class="text-xs text-slate-500 block">ඉතිරි මුදල (Balance)</label>
+                <div id="cart-balance" class="w-full bg-slate-100 rounded-xl px-3 py-2 font-bold text-base text-emerald-600">Rs. 0.00</div>
+              </div>
+            </div>
+
+            <div class="pt-2">
+              <input type="text" id="cart-customer" placeholder="පාරිභෝගිකයාගේ නම / දුරකථන අංකය (අත්‍යවශ්‍ය නොවේ)" class="w-full border border-slate-200 rounded-xl px-3 py-2 text-xs" />
+            </div>
+
+            <button onclick="completeSale()" class="w-full mt-3 theme-bg theme-bg-hover text-white font-bold py-3.5 rounded-xl shadow-lg text-base transition">
+              බිල්පත අවසන් කර Print කරන්න (Complete & Receipt)
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 2: RELOAD & BILL PAYMENTS -->
+    <section id="view-reload" class="hidden max-w-3xl mx-auto">
+      <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-6">
+        <h2 class="text-xl font-bold text-slate-800 mb-1">Mobile Reload & Utility Bill Payments</h2>
+        <p class="text-sm text-slate-500 mb-5">Dialog, Mobitel, Hutch, Airtel රීලෝඩ් සහ විදුලි/ජල බිල්පත් ගෙවීම්</p>
+
+        <div class="grid grid-cols-2 sm:grid-cols-3 gap-3 mb-5">
+          <button onclick="selectNetwork('Dialog')" class="net-btn border-2 border-red-500 bg-red-50 text-red-700 font-bold py-3 rounded-xl">Dialog</button>
+          <button onclick="selectNetwork('Mobitel')" class="net-btn border border-slate-200 hover:border-blue-500 font-bold py-3 rounded-xl">SLT-Mobitel</button>
+          <button onclick="selectNetwork('Hutch')" class="net-btn border border-slate-200 hover:border-orange-500 font-bold py-3 rounded-xl">Hutch</button>
+          <button onclick="selectNetwork('Airtel')" class="net-btn border border-slate-200 hover:border-red-600 font-bold py-3 rounded-xl">Airtel</button>
+          <button onclick="selectNetwork('CEB / LECO Electricity')" class="net-btn border border-slate-200 hover:border-amber-500 font-bold py-3 rounded-xl">විදුලි බිල් (CEB)</button>
+          <button onclick="selectNetwork('Water Board Bill')" class="net-btn border border-slate-200 hover:border-cyan-500 font-bold py-3 rounded-xl">ජල බිල් (Water)</button>
+        </div>
+
+        <div class="space-y-4">
+          <div>
+            <label class="block text-sm font-semibold text-slate-700 mb-1">තෝරාගත් සේවාව (Selected Service)</label>
+            <input type="text" id="reload-network" value="Dialog" readonly class="w-full bg-slate-100 border rounded-xl px-4 py-2.5 font-bold text-slate-800" />
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label class="block text-sm font-semibold text-slate-700 mb-1">දුරකථන / ගිණුම් අංකය</label>
+              <input type="text" id="reload-number" placeholder="07X XXXXXXX" class="w-full border border-slate-300 rounded-xl px-4 py-2.5 font-bold" />
+            </div>
+            <div>
+              <label class="block text-sm font-semibold text-slate-700 mb-1">මුදල (Amount Rs.)</label>
+              <input type="number" id="reload-amount" placeholder="100" class="w-full border border-slate-300 rounded-xl px-4 py-2.5 font-bold" />
+            </div>
+          </div>
+          <div class="flex flex-wrap gap-2">
+            <button onclick="document.getElementById('reload-amount').value=50" class="px-3 py-1 bg-slate-100 rounded-lg text-sm font-semibold">Rs. 50</button>
+            <button onclick="document.getElementById('reload-amount').value=100" class="px-3 py-1 bg-slate-100 rounded-lg text-sm font-semibold">Rs. 100</button>
+            <button onclick="document.getElementById('reload-amount').value=200" class="px-3 py-1 bg-slate-100 rounded-lg text-sm font-semibold">Rs. 200</button>
+            <button onclick="document.getElementById('reload-amount').value=500" class="px-3 py-1 bg-slate-100 rounded-lg text-sm font-semibold">Rs. 500</button>
+            <button onclick="document.getElementById('reload-amount').value=1000" class="px-3 py-1 bg-slate-100 rounded-lg text-sm font-semibold">Rs. 1000</button>
+          </div>
+          <button onclick="processReload()" class="w-full theme-bg theme-bg-hover text-white font-bold py-3.5 rounded-xl shadow-md">
+            Reload / Bill ගෙවීම තහවුරු කර රිසිට්පත දෙන්න
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 3: ITEMS, PRICES & BARCODES -->
+    <section id="view-items" class="hidden space-y-5">
+      <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5">
+        <h2 class="text-lg font-bold text-slate-800 mb-3">නව භාණ්ඩයක් හෝ සේවාවක් එක් කරන්න / වෙනස් කරන්න</h2>
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3">
+          <input type="hidden" id="edit-item-id" />
+          <input type="text" id="item-name" placeholder="භාණ්ඩයේ නම" class="lg:col-span-2 border rounded-xl px-3 py-2 text-sm" />
+          <select id="item-category" class="border rounded-xl px-3 py-2 text-sm">
+            <option value="Printing">Photocopy & Print</option>
+            <option value="Stationary">Stationary & Books</option>
+            <option value="Digital">Typing / Scan / Laminating</option>
+            <option value="SIM">SIM & Accessories</option>
+          </select>
+          <input type="number" id="item-price" placeholder="මිල (Rs.)" class="border rounded-xl px-3 py-2 text-sm" />
+          <div class="flex gap-1">
+            <input type="text" id="item-barcode" placeholder="Barcode / Code" class="w-full border rounded-xl px-3 py-2 text-sm" />
+            <button type="button" onclick="generateRandomBarcode()" class="bg-slate-200 hover:bg-slate-300 px-2.5 rounded-xl text-xs font-bold" title="Auto Barcode">Auto</button>
+          </div>
+          <button onclick="saveItem()" class="theme-bg text-white font-bold rounded-xl px-4 py-2 text-sm">Save භාණ්ඩය</button>
+        </div>
+      </div>
+
+      <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+        <div class="overflow-x-auto">
+          <table class="w-full text-sm text-left">
+            <thead class="bg-slate-50 border-b text-slate-600 uppercase text-xs">
+              <tr>
+                <th class="px-4 py-3">කේතය (Code)</th>
+                <th class="px-4 py-3">භාණ්ඩය / සේවාව</th>
+                <th class="px-4 py-3">වර්ගය</th>
+                <th class="px-4 py-3">මිල (Price)</th>
+                <th class="px-4 py-3">Barcode</th>
+                <th class="px-4 py-3 text-right">ක්‍රියාමාර්ග</th>
+              </tr>
+            </thead>
+            <tbody id="items-table-body" class="divide-y"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 4: LIVE SALES & HOST MONITOR -->
+    <section id="view-sales" class="hidden space-y-5">
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+        <div class="bg-white p-5 rounded-2xl border shadow-sm">
+          <div class="text-xs font-bold text-slate-400 uppercase">මුළු ආදායම (Total Revenue)</div>
+          <div id="stat-total-revenue" class="text-2xl font-bold theme-text mt-1">Rs. 0.00</div>
+        </div>
+        <div class="bg-white p-5 rounded-2xl border shadow-sm">
+          <div class="text-xs font-bold text-slate-400 uppercase">මුළු බිල්පත් ගණන (Total Bills)</div>
+          <div id="stat-total-bills" class="text-2xl font-bold text-slate-800 mt-1">0</div>
+        </div>
+        <div class="bg-white p-5 rounded-2xl border shadow-sm">
+          <div class="text-xs font-bold text-slate-400 uppercase">Cloud Hoster Sync Status</div>
+          <div id="cloud-sync-detail" class="text-sm font-bold text-emerald-600 mt-2 flex items-center gap-2">
+            <span>● Firebase Cloud Active</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+        <div class="p-4 border-b flex flex-wrap justify-between items-center gap-2">
+          <h3 class="font-bold text-slate-800">සියලුම ගනුදෙනු සහ රිසිට්පත් (Transaction History)</h3>
+          <div class="flex gap-2">
+            <button onclick="pullFromCloud(true)" class="bg-blue-600 text-white text-xs font-bold px-3 py-2 rounded-lg">Sync Now</button>
+            <button onclick="exportSalesCSV()" class="bg-emerald-600 text-white text-xs font-bold px-3 py-2 rounded-lg">Excel / CSV බාගත කරන්න</button>
+          </div>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-sm text-left">
+            <thead class="bg-slate-50 border-b text-xs uppercase text-slate-600">
+              <tr>
+                <th class="px-4 py-3">Receipt #</th>
+                <th class="px-4 py-3">දිනය හා වේලාව</th>
+                <th class="px-4 py-3">Cashier</th>
+                <th class="px-4 py-3">පාරිභෝගිකයා</th>
+                <th class="px-4 py-3">මුළු මුදල</th>
+                <th class="px-4 py-3 text-right">රිසිට්පත</th>
+              </tr>
+            </thead>
+            <tbody id="sales-table-body" class="divide-y"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 5: ADMINS & CASHIERS -->
+    <section id="view-users" class="hidden max-w-4xl mx-auto space-y-5">
+      <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5">
+        <h2 class="text-lg font-bold text-slate-800 mb-3">නව Admin හෝ Cashier කෙනෙක් එක් කරන්න</h2>
+        <div class="grid grid-cols-1 sm:grid-cols-4 gap-3">
+          <input type="text" id="new-user-name" placeholder="නම (උදා: Kasun)" class="border rounded-xl px-3 py-2 text-sm" />
+          <select id="new-user-role" class="border rounded-xl px-3 py-2 text-sm">
+            <option value="Cashier">Cashier (බිල්පත් පමණි)</option>
+            <option value="Admin">Admin (භාණ්ඩ හා වාර්තා)</option>
+            <option value="Hoster">Owner / Hoster (සම්පූර්ණ පාලනය)</option>
+          </select>
+          <input type="text" id="new-user-pin" maxlength="6" placeholder="PIN අංකය (උදා: 4444)" class="border rounded-xl px-3 py-2 text-sm" />
+          <button onclick="addUser()" class="theme-bg text-white font-bold rounded-xl px-4 py-2 text-sm">+ පරිශීලක එක් කරන්න</button>
+        </div>
+      </div>
+
+      <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+        <table class="w-full text-sm text-left">
+          <thead class="bg-slate-50 border-b text-xs uppercase text-slate-600">
+            <tr>
+              <th class="px-4 py-3">නම</th>
+              <th class="px-4 py-3">තනතුර (Role)</th>
+              <th class="px-4 py-3">PIN අංකය</th>
+              <th class="px-4 py-3 text-right">ඉවත් කරන්න</th>
+            </tr>
+          </thead>
+          <tbody id="users-table-body" class="divide-y"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- TAB 6: SETTINGS, LOGO, THEMES & CLOUD SYNC -->
+    <section id="view-settings" class="hidden max-w-4xl mx-auto space-y-5">
+      <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-6 space-y-5">
+        <h2 class="text-xl font-bold text-slate-800 border-b pb-3">ෂොප් එකේ විස්තර, Logo සහ Theme වෙනස් කිරීම</h2>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label class="block text-xs font-bold text-slate-500 uppercase mb-1">ෂොප් එකේ නම (Shop Name)</label>
+            <input type="text" id="set-shop-name" class="w-full border rounded-xl px-3 py-2.5 font-semibold" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-500 uppercase mb-1">දුරකථන අංකය (Phone)</label>
+            <input type="text" id="set-shop-phone" class="w-full border rounded-xl px-3 py-2.5" />
+          </div>
+          <div class="sm:col-span-2">
+            <label class="block text-xs font-bold text-slate-500 uppercase mb-1">ලිපිනය (Address)</label>
+            <input type="text" id="set-shop-address" class="w-full border rounded-xl px-3 py-2.5" />
+          </div>
+          <div class="sm:col-span-2">
+            <label class="block text-xs font-bold text-slate-500 uppercase mb-1">රිසිට්පතේ පහළ සටහන (Receipt Footer)</label>
+            <input type="text" id="set-receipt-footer" class="w-full border rounded-xl px-3 py-2.5" />
+          </div>
+        </div>
+
+        <div class="border-t pt-4">
+          <label class="block text-xs font-bold text-slate-500 uppercase mb-2">ෂොප් එකේ ලෝගෝව (Upload Logo Image)</label>
+          <div class="flex items-center gap-4">
+            <input type="file" accept="image/*" onchange="handleLogoUpload(event)" class="text-sm" />
+            <button onclick="removeLogo()" class="text-xs text-red-500 underline">Logo ඉවත් කරන්න</button>
+          </div>
+        </div>
+
+        <div class="border-t pt-4">
+          <label class="block text-xs font-bold text-slate-500 uppercase mb-2">වර්ණ තේමාව තෝරන්න (Select Theme)</label>
+          <div class="flex flex-wrap gap-3">
+            <button onclick="applyTheme('#2563eb','#1d4ed8')" class="px-4 py-2 rounded-xl bg-blue-600 text-white text-xs font-bold">Royal Blue</button>
+            <button onclick="applyTheme('#059669','#047857')" class="px-4 py-2 rounded-xl bg-emerald-600 text-white text-xs font-bold">Emerald Green</button>
+            <button onclick="applyTheme('#7c3aed','#6d28d9')" class="px-4 py-2 rounded-xl bg-violet-600 text-white text-xs font-bold">Modern Purple</button>
+            <button onclick="applyTheme('#dc2626','#b91c1c')" class="px-4 py-2 rounded-xl bg-red-600 text-white text-xs font-bold">Crimson Red</button>
+            <button onclick="applyTheme('#0f172a','#1e293b')" class="px-4 py-2 rounded-xl bg-slate-900 text-white text-xs font-bold">Midnight Dark</button>
+          </div>
+        </div>
+
+        <div class="border-t pt-4 bg-blue-50/70 p-4 rounded-xl">
+          <h3 class="font-bold text-sm text-blue-900 mb-1">Online Cloud Live Sync (Firebase Database)</h3>
+          <p class="text-xs text-blue-700 mb-2">ඔබේ Firebase Realtime Database URL එක දැනටමත් සම්බන්ධ කර ඇත. ලැප්ටොප් එකේ Save කරන ඕනෑම දෙයක් ෆෝන් එකෙන් ලින්ක් එකට ගිය විට ස්වයංක්‍රීයව පෙන්වයි.</p>
+          <input type="text" id="set-firebase-url" placeholder="https://pos-book-shop-default-rtdb.asia-southeast1.firebasedatabase.app" class="w-full border border-blue-200 rounded-xl px-3 py-2 text-xs bg-white" />
+        </div>
+
+        <div class="flex flex-wrap gap-3 pt-2">
+          <button onclick="saveSettings()" class="theme-bg text-white font-bold px-6 py-3 rounded-xl shadow">සියලු වෙනස්කම් Save කරන්න</button>
+          <button onclick="downloadBackupJSON()" class="bg-slate-800 text-white font-bold px-4 py-3 rounded-xl text-sm">Full Data Backup (.json)</button>
+          <label class="bg-slate-200 hover:bg-slate-300 text-slate-800 font-bold px-4 py-3 rounded-xl text-sm cursor-pointer">
+            Restore Data (.json)
+            <input type="file" accept=".json" onchange="restoreBackupJSON(event)" class="hidden" />
+          </label>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- RECEIPT MODAL -->
+  <div id="receipt-modal" class="fixed inset-0 z-50 bg-black/60 hidden items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-sm w-full p-5 shadow-2xl">
+      <div id="receipt-print-area" class="text-slate-900 text-xs font-mono leading-relaxed">
+        <div class="text-center border-b border-dashed border-slate-400 pb-3 mb-3">
+          <div id="rec-logo-wrap" class="flex justify-center mb-1"></div>
+          <div id="rec-shop-name" class="text-base font-bold uppercase">LANKA COMMUNICATION</div>
+          <div id="rec-shop-address">Main Street, Colombo</div>
+          <div id="rec-shop-phone">Tel: 077-1234567</div>
+        </div>
+        <div class="flex justify-between text-[11px] mb-2">
+          <span id="rec-id">INV: #1001</span>
+          <span id="rec-date">2026-12-09</span>
+        </div>
+        <div class="text-[11px] mb-2 border-b border-dashed border-slate-400 pb-2">
+          <div>Cashier: <span id="rec-cashier">Admin</span></div>
+          <div>Customer: <span id="rec-customer">Walk-in</span></div>
+        </div>
+        <table class="w-full text-[11px] mb-2">
+          <thead>
+            <tr class="border-b border-slate-300 text-left">
+              <th>Item</th>
+              <th class="text-center">Qty</th>
+              <th class="text-right">Amount</th>
+            </tr>
+          </thead>
+          <tbody id="rec-items-body"></tbody>
+        </table>
+        <div class="border-t border-dashed border-slate-400 pt-2 space-y-1 text-right">
+          <div>Subtotal: <span id="rec-sub">0.00</span></div>
+          <div>Discount: <span id="rec-disc">0.00</span></div>
+          <div class="text-sm font-bold">TOTAL: Rs. <span id="rec-total">0.00</span></div>
+          <div>Cash: <span id="rec-cash">0.00</span> | Bal: <span id="rec-bal">0.00</span></div>
+        </div>
+        <div class="flex justify-center my-3">
+          <svg id="receipt-barcode-svg"></svg>
+        </div>
+        <div id="rec-footer" class="text-center text-[11px] border-t border-dashed border-slate-400 pt-2">
+          ස්තූතියි! නැවත එන්න.
+        </div>
+      </div>
+
+      <div class="mt-4 flex gap-2 no-print">
+        <button onclick="window.print()" class="flex-1 theme-bg text-white font-bold py-2.5 rounded-xl">Print Receipt</button>
+        <button onclick="closeReceiptModal()" class="flex-1 bg-slate-200 text-slate-800 font-bold py-2.5 rounded-xl">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const EMBEDDED_FIREBASE_URL = "https://pos-book-shop-default-rtdb.asia-southeast1.firebasedatabase.app";
+
+    const defaultData = {
+      settings: {
+        shopName: "Lanka Communication & Bookshop",
+        phone: "077-1234567 / 011-2345678",
+        address: "No. 45, Main Street, Sri Lanka",
+        footer: "ස්තූතියි! නැවත එන්න. (Thank You!)",
+        logo: "",
+        primaryColor: "#2563eb",
+        primaryDark: "#1d4ed8",
+        firebaseUrl: EMBEDDED_FIREBASE_URL,
+        updatedAt: 0
+      },
+      users: [
+        { id: 1, name: "Shop Owner (Hoster)", role: "Hoster", pin: "1111" },
+        { id: 2, name: "Manager Admin", role: "Admin", pin: "2222" },
+        { id: 3, name: "Counter Cashier", role: "Cashier", pin: "3333" }
+      ],
+      items: [
+        { id: 101, code: "PR01", name: "Photocopy (A4 B&W Single)", category: "Printing", price: 15, barcode: "8901001" },
+        { id: 102, code: "PR02", name: "Photocopy (A4 Double Side)", category: "Printing", price: 25, barcode: "8901002" },
+        { id: 103, code: "PR03", name: "Laser Printout (B&W)", category: "Printing", price: 30, barcode: "8901003" },
+        { id: 104, code: "PR04", name: "Colour Printout (A4)", category: "Printing", price: 100, barcode: "8901004" },
+        { id: 105, code: "DG01", name: "Laminating (A4 Size)", category: "Digital", price: 120, barcode: "8901005" },
+        { id: 106, code: "DG02", name: "Laminating (ID / NIC Size)", category: "Digital", price: 60, barcode: "8901006" },
+        { id: 107, code: "DG03", name: "Document Scan & Email", category: "Digital", price: 50, barcode: "8901007" },
+        { id: 108, code: "DG04", name: "Sinhala / English Typing (1 Page)", category: "Digital", price: 150, barcode: "8901008" },
+        { id: 109, code: "ST01", name: "CR Book (120 Pages)", category: "Stationary", price: 240, barcode: "8901009" },
+        { id: 110, code: "ST02", name: "Atlas Chooty Pen (Blue)", category: "Stationary", price: 35, barcode: "8901010" },
+        { id: 111, code: "SM01", name: "Dialog / Mobitel New SIM", category: "SIM", price: 200, barcode: "8901011" }
+      ],
+      sales: []
+    };
+
+    let appData = JSON.parse(localStorage.getItem("lankacomm_pos_v2")) || defaultData;
+    if (!appData.settings.firebaseUrl) {
+      appData.settings.firebaseUrl = EMBEDDED_FIREBASE_URL;
+    }
+    let currentUser = null;
+    let cart = [];
+
+    function getCloudUrl() {
+      const base = (appData.settings.firebaseUrl || EMBEDDED_FIREBASE_URL).trim().replace(/\/$/, "");
+      return base + "/pos_store.json";
+    }
+
+    function saveData() {
+      appData.settings.updatedAt = Date.now();
+      localStorage.setItem("lankacomm_pos_v2", JSON.stringify(appData));
+      syncToCloud();
+    }
+
+    async function syncToCloud() {
+      const url = getCloudUrl();
+      try {
+        await fetch(url, {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(appData)
+        });
+      } catch (e) {
+        console.warn("Cloud write error:", e);
+      }
+    }
+
+    async function pullFromCloud(notify = false) {
+      const url = getCloudUrl();
+      try {
+        const res = await fetch(url + "?t=" + Date.now());
+        const remote = await res.json();
+        if (remote && remote.settings) {
+          const remoteTime = remote.settings.updatedAt || 0;
+          const localTime = appData.settings.updatedAt || 0;
+          if (remoteTime >= localTime || notify) {
+            appData = remote;
+            if (!appData.settings.firebaseUrl) {
+              appData.settings.firebaseUrl = EMBEDDED_FIREBASE_URL;
+            }
+            localStorage.setItem("lankacomm_pos_v2", JSON.stringify(appData));
+            applyBranding();
+            populateLoginUsers();
+            renderAll();
+            if (notify) alert("Cloud දත්ත සාර්ථකව යාවත්කාලීන විය!");
+          }
+        }
+      } catch (e) {
+        if (notify) alert("Cloud දත්ත ලබාගැනීමට නොහැකි විය. Firebase Rules පරීක්ෂා කරන්න.");
+      }
+    }
+
+    async function init() {
+      applyBranding();
+      populateLoginUsers();
+      await pullFromCloud(false);
+      setInterval(() => pullFromCloud(false), 8000);
+    }
+
+    function applyBranding() {
+      const s = appData.settings;
+      document.documentElement.style.setProperty("--primary", s.primaryColor || "#2563eb");
+      document.documentElement.style.setProperty("--primary-dark", s.primaryDark || "#1d4ed8");
+      document.getElementById("login-shop-name").innerText = s.shopName;
+      document.getElementById("nav-shop-name").innerText = s.shopName;
+
+      const logoHtml = s.logo
+        ? `<img src="${s.logo}" class="w-full h-full object-cover" />`
+        : `<span>${s.shopName.substring(0, 2).toUpperCase()}</span>`;
+      document.getElementById("login-logo-box").innerHTML = logoHtml;
+      document.getElementById("nav-logo").innerHTML = logoHtml;
+
+      document.getElementById("set-shop-name").value = s.shopName;
+      document.getElementById("set-shop-phone").value = s.phone;
+      document.getElementById("set-shop-address").value = s.address;
+      document.getElementById("set-receipt-footer").value = s.footer;
+      document.getElementById("set-firebase-url").value = s.firebaseUrl || EMBEDDED_FIREBASE_URL;
+    }
+
+    function populateLoginUsers() {
+      const sel = document.getElementById("login-user-select");
+      const currentVal = sel.value;
+      sel.innerHTML = appData.users.map(u => `<option value="${u.id}">${u.name} (${u.role})</option>`).join("");
+      if (currentVal) sel.value = currentVal;
+    }
+
+    async function handleLogin() {
+      await pullFromCloud(false);
+      const uid = Number(document.getElementById("login-user-select").value);
+      const pin = document.getElementById("login-pin-input").value.trim();
+      const user = appData.users.find(u => u.id === uid && u.pin === pin);
+      if (!user) {
+        document.getElementById("login-error").classList.remove("hidden");
+        return;
+      }
+      currentUser = user;
+      document.getElementById("login-error").classList.add("hidden");
+      document.getElementById("login-pin-input").value = "";
+      document.getElementById("login-screen").classList.add("hidden");
+      document.getElementById("current-user-name").innerText = user.name;
+      document.getElementById("current-user-role").innerText = user.role;
+
+      const isCashier = user.role === "Cashier";
+      document.getElementById("tab-users").style.display = user.role === "Hoster" ? "inline-block" : "none";
+      document.getElementById("tab-settings").style.display = user.role === "Hoster" ? "inline-block" : "none";
+      document.getElementById("tab-items").style.display = isCashier ? "none" : "inline-block";
+
+      switchTab("pos");
+      renderAll();
+    }
+
+    function logout() {
+      currentUser = null;
+      populateLoginUsers();
+      document.getElementById("login-screen").classList.remove("hidden");
+    }
+
+    function switchTab(tab) {
+      ["pos", "reload", "items", "sales", "users", "settings"].forEach(t => {
+        document.getElementById("view-" + t).classList.add("hidden");
+        const btn = document.getElementById("tab-" + t);
+        if (btn) {
+          btn.classList.remove("bg-white", "text-slate-900");
+          btn.classList.add("hover:bg-white/15");
+        }
+      });
+      document.getElementById("view-" + tab).classList.remove("hidden");
+      const activeBtn = document.getElementById("tab-" + tab);
+      if (activeBtn) {
+        activeBtn.classList.add("bg-white", "text-slate-900");
+        activeBtn.classList.remove("hover:bg-white/15");
+      }
+      renderAll();
+    }
+
+    function renderAll() {
+      renderPosProducts();
+      renderCart();
+      renderItemsTable();
+      renderSalesTable();
+      renderUsersTable();
+    }
+
+    function renderPosProducts() {
+      const q = document.getElementById("pos-search").value.toLowerCase();
+      const cat = document.getElementById("pos-category-filter").value;
+      const grid = document.getElementById("pos-products-grid");
+
+      const filtered = appData.items.filter(it => {
+        const matchCat = cat === "ALL" || it.category === cat;
+        const matchQ = it.name.toLowerCase().includes(q) || it.barcode.includes(q) || it.code.toLowerCase().includes(q);
+        return matchCat && matchQ;
+      });
+
+      grid.innerHTML = filtered.map(it => `
+        <div onclick="addToCart(${it.id})" class="bg-white border border-slate-200 hover:border-blue-500 rounded-2xl p-3.5 cursor-pointer shadow-sm hover:shadow transition flex flex-col justify-between">
+          <div>
+            <div class="flex justify-between items-center text-[10px] font-bold text-slate-400">
+              <span>${it.code}</span>
+              <span class="bg-slate-100 text-slate-600 px-2 py-0.5 rounded">${it.category}</span>
+            </div>
+            <div class="font-bold text-slate-800 text-sm mt-1.5 line-clamp-2">${it.name}</div>
+          </div>
+          <div class="mt-3 pt-2 border-t border-slate-100 flex justify-between items-center">
+            <span class="theme-text font-bold text-base">Rs. ${it.price.toFixed(2)}</span>
+            <span class="text-[10px] text-slate-400">#${it.barcode}</span>
+          </div>
+        </div>
+      `).join("");
+    }
+
+    function handleBarcodeScan(e) {
+      if (e.key === "Enter") {
+        const val = e.target.value.trim();
+        const found = appData.items.find(it => it.barcode === val || it.code.toLowerCase() === val.toLowerCase());
+        if (found) {
+          addToCart(found.id);
+          e.target.value = "";
+          renderPosProducts();
+        }
+      }
+    }
+
+    function addToCart(id) {
+      const item = appData.items.find(i => i.id === id);
+      if (!item) return;
+      const existing = cart.find(c => c.id === id);
+      if (existing) {
+        existing.qty += 1;
+      } else {
+        cart.push({ id: item.id, name: item.name, price: item.price, qty: 1 });
+      }
+      renderCart();
+    }
+
+    function addQuickCustomItem() {
+      const name = document.getElementById("quick-item-name").value.trim();
+      const price = parseFloat(document.getElementById("quick-item-price").value);
+      if (!name || isNaN(price) || price <= 0) return alert("කරුණාකර සේවාවේ නම සහ මිල ඇතුළත් කරන්න.");
+      cart.push({ id: Date.now(), name, price, qty: 1 });
+      document.getElementById("quick-item-name").value = "";
+      document.getElementById("quick-item-price").value = "";
+      renderCart();
+    }
+
+    function changeQty(idx, delta) {
+      cart[idx].qty += delta;
+      if (cart[idx].qty <= 0) cart.splice(idx, 1);
+      renderCart();
+    }
+
+    function clearCart() {
+      cart = [];
+      document.getElementById("cart-discount").value = 0;
+      document.getElementById("cart-cash").value = "";
+      renderCart();
+    }
+
+    function renderCart() {
+      const box = document.getElementById("cart-items-list");
+      if (cart.length === 0) {
+        box.innerHTML = `<p class="text-center text-slate-400 py-10 text-sm">බිල්පතට භාණ්ඩ එකතු කරන්න</p>`;
+      } else {
+        box.innerHTML = cart.map((c, idx) => `
+          <div class="py-2.5 flex items-center justify-between gap-2">
+            <div class="flex-1">
+              <div class="font-semibold text-sm text-slate-800">${c.name}</div>
+              <div class="text-xs text-slate-500">Rs. ${c.price.toFixed(2)} x ${c.qty}</div>
+            </div>
+            <div class="flex items-center gap-1.5">
+              <button onclick="changeQty(${idx}, -1)" class="w-7 h-7 rounded-lg bg-slate-100 font-bold">-</button>
+              <span class="w-6 text-center font-bold text-sm">${c.qty}</span>
+              <button onclick="changeQty(${idx}, 1)" class="w-7 h-7 rounded-lg bg-slate-100 font-bold">+</button>
+            </div>
+            <div class="w-20 text-right font-bold text-sm">Rs. ${(c.price * c.qty).toFixed(2)}</div>
+          </div>
+        `).join("");
+      }
+      updateCartTotals();
+    }
+
+    function updateCartTotals() {
+      const sub = cart.reduce((acc, c) => acc + c.price * c.qty, 0);
+      const disc = parseFloat(document.getElementById("cart-discount").value) || 0;
+      const total = Math.max(0, sub - disc);
+      const cash = parseFloat(document.getElementById("cart-cash").value) || 0;
+      const bal = cash > 0 ? cash - total : 0;
+
+      document.getElementById("cart-subtotal").innerText = "Rs. " + sub.toFixed(2);
+      document.getElementById("cart-total").innerText = "Rs. " + total.toFixed(2);
+      document.getElementById("cart-balance").innerText = "Rs. " + bal.toFixed(2);
+    }
+
+    function completeSale() {
+      if (cart.length === 0) return alert("බිල්පත හිස්ය!");
+      const sub = cart.reduce((acc, c) => acc + c.price * c.qty, 0);
+      const disc = parseFloat(document.getElementById("cart-discount").value) || 0;
+      const total = Math.max(0, sub - disc);
+      const cash = parseFloat(document.getElementById("cart-cash").value) || total;
+      const bal = Math.max(0, cash - total);
+      const customer = document.getElementById("cart-customer").value.trim() || "Walk-in Customer";
+
+      const sale = {
+        receiptNo: "INV-" + (1001 + appData.sales.length),
+        date: new Date().toLocaleString("en-GB"),
+        cashier: currentUser ? currentUser.name : "Cashier",
+        customer,
+        items: JSON.parse(JSON.stringify(cart)),
+        subtotal: sub,
+        discount: disc,
+        total,
+        cash,
+        balance: bal
+      };
+
+      appData.sales.unshift(sale);
+      saveData();
+      showReceipt(sale);
+      clearCart();
+      document.getElementById("cart-customer").value = "";
+    }
+
+    function selectNetwork(net) {
+      document.getElementById("reload-network").value = net;
+    }
+
+    function processReload() {
+      const net = document.getElementById("reload-network").value;
+      const num = document.getElementById("reload-number").value.trim();
+      const amt = parseFloat(document.getElementById("reload-amount").value);
+      if (!num || isNaN(amt) || amt <= 0) return alert("කරුණාකර අංකය සහ මුදල නිවැරදිව ඇතුළත් කරන්න.");
+
+      const sale = {
+        receiptNo: "RLD-" + (1001 + appData.sales.length),
+        date: new Date().toLocaleString("en-GB"),
+        cashier: currentUser ? currentUser.name : "Cashier",
+        customer: num,
+        items: [{ name: `${net} (${num})`, price: amt, qty: 1 }],
+        subtotal: amt,
+        discount: 0,
+        total: amt,
+        cash: amt,
+        balance: 0
+      };
+      appData.sales.unshift(sale);
+      saveData();
+      showReceipt(sale);
+      document.getElementById("reload-number").value = "";
+      document.getElementById("reload-amount").value = "";
+    }
+
+    function showReceipt(sale) {
+      const s = appData.settings;
+      document.getElementById("rec-shop-name").innerText = s.shopName;
+      document.getElementById("rec-shop-address").innerText = s.address;
+      document.getElementById("rec-shop-phone").innerText = "Tel: " + s.phone;
+      document.getElementById("rec-logo-wrap").innerHTML = s.logo ? `<img src="${s.logo}" class="h-12 object-contain" />` : "";
+
+      document.getElementById("rec-id").innerText = sale.receiptNo;
+      document.getElementById("rec-date").innerText = sale.date;
+      document.getElementById("rec-cashier").innerText = sale.cashier;
+      document.getElementById("rec-customer").innerText = sale.customer;
+
+      document.getElementById("rec-items-body").innerHTML = sale.items.map(i => `
+        <tr>
+          <td class="py-1">${i.name}</td>
+          <td class="text-center">${i.qty}</td>
+          <td class="text-right">${(i.price * i.qty).toFixed(2)}</td>
+        </tr>
+      `).join("");
+
+      document.getElementById("rec-sub").innerText = sale.subtotal.toFixed(2);
+      document.getElementById("rec-disc").innerText = sale.discount.toFixed(2);
+      document.getElementById("rec-total").innerText = sale.total.toFixed(2);
+      document.getElementById("rec-cash").innerText = sale.cash.toFixed(2);
+      document.getElementById("rec-bal").innerText = sale.balance.toFixed(2);
+      document.getElementById("rec-footer").innerText = s.footer;
+
+      try {
+        JsBarcode("#receipt-barcode-svg", sale.receiptNo, { width: 1.5, height: 35, fontSize: 11 });
+      } catch (e) {}
+
+      const modal = document.getElementById("receipt-modal");
+      modal.classList.remove("hidden");
+      modal.classList.add("flex");
+    }
+
+    function closeReceiptModal() {
+      const modal = document.getElementById("receipt-modal");
+      modal.classList.add("hidden");
+      modal.classList.remove("flex");
+    }
+
+    function generateRandomBarcode() {
+      document.getElementById("item-barcode").value = "890" + Math.floor(100000 + Math.random() * 900000);
+    }
+
+    function saveItem() {
+      const editId = document.getElementById("edit-item-id").value;
+      const name = document.getElementById("item-name").value.trim();
+      const category = document.getElementById("item-category").value;
+      const price = parseFloat(document.getElementById("item-price").value);
+      const barcode = document.getElementById("item-barcode").value.trim() || ("890" + Math.floor(1000 + Math.random() * 9000));
+
+      if (!name || isNaN(price)) return alert("නම සහ මිල ඇතුළත් කරන්න.");
+
+      if (editId) {
+        const idx = appData.items.findIndex(i => i.id == editId);
+        if (idx > -1) {
+          appData.items[idx] = { ...appData.items[idx], name, category, price, barcode };
+        }
+      } else {
+        appData.items.push({
+          id: Date.now(),
+          code: "IT" + (appData.items.length + 1),
+          name,
+          category,
+          price,
+          barcode
+        });
+      }
+
+      document.getElementById("edit-item-id").value = "";
+      document.getElementById("item-name").value = "";
+      document.getElementById("item-price").value = "";
+      document.getElementById("item-barcode").value = "";
+      saveData();
+      renderItemsTable();
+      renderPosProducts();
+    }
+
+    function editItem(id) {
+      const it = appData.items.find(i => i.id === id);
+      if (!it) return;
+      document.getElementById("edit-item-id").value = it.id;
+      document.getElementById("item-name").value = it.name;
+      document.getElementById("item-category").value = it.category;
+      document.getElementById("item-price").value = it.price;
+      document.getElementById("item-barcode").value = it.barcode;
+    }
+
+    function deleteItem(id) {
+      if (!confirm("මෙම භාණ්ඩය ඉවත් කරන්නද?")) return;
+      appData.items = appData.items.filter(i => i.id !== id);
+      saveData();
+      renderItemsTable();
+    }
+
+    function renderItemsTable() {
+      const tbody = document.getElementById("items-table-body");
+      tbody.innerHTML = appData.items.map(it => `
+        <tr class="hover:bg-slate-50">
+          <td class="px-4 py-3 font-mono text-xs">${it.code}</td>
+          <td class="px-4 py-3 font-semibold">${it.name}</td>
+          <td class="px-4 py-3 text-xs">${it.category}</td>
+          <td class="px-4 py-3 font-bold theme-text">Rs. ${it.price.toFixed(2)}</td>
+          <td class="px-4 py-3 font-mono text-xs">${it.barcode}</td>
+          <td class="px-4 py-3 text-right space-x-2">
+            <button onclick="editItem(${it.id})" class="text-blue-600 font-semibold text-xs hover:underline">Edit</button>
+            <button onclick="deleteItem(${it.id})" class="text-red-500 font-semibold text-xs hover:underline">Delete</button>
+          </td>
+        </tr>
+      `).join("");
+    }
+
+    function renderSalesTable() {
+      const totalRev = appData.sales.reduce((s, x) => s + x.total, 0);
+      document.getElementById("stat-total-revenue").innerText = "Rs. " + totalRev.toFixed(2);
+      document.getElementById("stat-total-bills").innerText = appData.sales.length;
+
+      const tbody = document.getElementById("sales-table-body");
+      tbody.innerHTML = appData.sales.map((s, idx) => `
+        <tr class="hover:bg-slate-50">
+          <td class="px-4 py-3 font-bold">${s.receiptNo}</td>
+          <td class="px-4 py-3 text-xs text-slate-500">${s.date}</td>
+          <td class="px-4 py-3 text-xs">${s.cashier}</td>
+          <td class="px-4 py-3 text-xs">${s.customer}</td>
+          <td class="px-4 py-3 font-bold text-emerald-600">Rs. ${s.total.toFixed(2)}</td>
+          <td class="px-4 py-3 text-right">
+            <button onclick='showReceipt(appData.sales[${idx}])' class="bg-slate-100 hover:bg-slate-200 px-3 py-1 rounded-lg text-xs font-bold">View Receipt</button>
+          </td>
+        </tr>
+      `).join("");
+    }
+
+    function exportSalesCSV() {
+      let csv = "ReceiptNo,Date,Cashier,Customer,Total\n";
+      appData.sales.forEach(s => {
+        csv += `"${s.receiptNo}","${s.date}","${s.cashier}","${s.customer}",${s.total}\n`;
+      });
+      const blob = new Blob([csv], { type: "text/csv" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = "communication_sales_report.csv";
+      a.click();
+    }
+
+    function addUser() {
+      const name = document.getElementById("new-user-name").value.trim();
+      const role = document.getElementById("new-user-role").value;
+      const pin = document.getElementById("new-user-pin").value.trim();
+      if (!name || !pin) return alert("නම සහ PIN අංකය ඇතුළත් කරන්න.");
+      appData.users.push({ id: Date.now(), name, role, pin });
+      document.getElementById("new-user-name").value = "";
+      document.getElementById("new-user-pin").value = "";
+      saveData();
+      renderUsersTable();
+      populateLoginUsers();
+    }
+
+    function deleteUser(id) {
+      if (appData.users.length <= 1) return alert("අවම වශයෙන් එක් පරිශීලකයෙකු සිටිය යුතුය.");
+      appData.users = appData.users.filter(u => u.id !== id);
+      saveData();
+      renderUsersTable();
+      populateLoginUsers();
+    }
+
+    function renderUsersTable() {
+      const tbody = document.getElementById("users-table-body");
+      tbody.innerHTML = appData.users.map(u => `
+        <tr>
+          <td class="px-4 py-3 font-semibold">${u.name}</td>
+          <td class="px-4 py-3"><span class="bg-blue-50 text-blue-700 px-2 py-0.5 rounded text-xs font-bold">${u.role}</span></td>
+          <td class="px-4 py-3 font-mono">${u.pin}</td>
+          <td class="px-4 py-3 text-right">
+            <button onclick="deleteUser(${u.id})" class="text-red-500 text-xs font-bold hover:underline">Remove</button>
+          </td>
+        </tr>
+      `).join("");
+    }
+
+    function handleLogoUpload(e) {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = function(ev) {
+        appData.settings.logo = ev.target.result;
+        applyBranding();
+        saveData();
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function removeLogo() {
+      appData.settings.logo = "";
+      applyBranding();
+      saveData();
+    }
+
+    function applyTheme(primary, dark) {
+      appData.settings.primaryColor = primary;
+      appData.settings.primaryDark = dark;
+      applyBranding();
+      saveData();
+    }
+
+    function saveSettings() {
+      appData.settings.shopName = document.getElementById("set-shop-name").value.trim() || "Lanka Communication";
+      appData.settings.phone = document.getElementById("set-shop-phone").value.trim();
+      appData.settings.address = document.getElementById("set-shop-address").value.trim();
+      appData.settings.footer = document.getElementById("set-receipt-footer").value.trim();
+      appData.settings.firebaseUrl = (document.getElementById("set-firebase-url").value || EMBEDDED_FIREBASE_URL).trim();
+      applyBranding();
+      saveData();
+      alert("සැකසුම් සාර්ථකව Cloud වෙත Save විය!");
+    }
+
+    function downloadBackupJSON() {
+      const blob = new Blob([JSON.stringify(appData, null, 2)], { type: "application/json" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = "LankaComm_POS_Backup.json";
+      a.click();
+    }
+
+    function restoreBackupJSON(e) {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = function(ev) {
+        try {
+          appData = JSON.parse(ev.target.result);
+          saveData();
+          applyBranding();
+          renderAll();
+          alert("Data Restore සාර්ථකයි!");
+        } catch (err) {
+          alert("වැරදි Backup ගොනුවකි.");
+        }
+      };
+      reader.readAsText(file);
+    }
+
+    init();
+  </script>
+</body>
+</html>
